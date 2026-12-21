@@ -416,17 +416,6 @@ a:focus-visible {
   gap: 0.5rem;
 }
 
-.brand-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-}
-
 .brand-title {
   font-size: clamp(2rem, 1.3rem + 3vw, 3rem);
   font-weight: 800;
@@ -466,14 +455,15 @@ a:focus-visible {
   background: rgba(24, 29, 37, 0.96);
 }
 
-.role-icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: var(--accent-soft);
+.role-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.role-icon-inline {
   color: var(--accent);
+  flex-shrink: 0;
 }
 
 .role-card h2 {
@@ -656,7 +646,7 @@ a:focus-visible {
 
 .dim-overlay p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 0.85rem;
 }
 
