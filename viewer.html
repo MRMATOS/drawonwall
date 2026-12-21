@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050608">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Visor — Draw On Wall</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="viewer-page">
+  <!-- Interactive Stage -->
+  <div id="stageViewport" class="stage-viewport" aria-label="Área de visualização da parede">
+    <div id="stageWorld" class="stage-world">
+      <div id="stageDemoBg" class="stage-demo-bg hidden"></div>
+      <video id="remoteVideo" class="stage-video" autoplay playsinline muted></video>
+      <canvas id="ghostCanvas" class="stage-ghost hidden"></canvas>
+
+      <!-- Perspective-warped overlay plane (image + grid) -->
+      <div id="overlayPlane" class="overlay-plane">
+        <div class="overlay-art-wrap">
+          <canvas id="overlayCanvas" class="overlay-art"></canvas>
+        </div>
+        <svg id="gridSvg" class="overlay-grid-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <!-- Projected markers layer (stays crisp and readable) -->
+      <svg id="markersSvg" class="markers-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+      <!-- 4-corner calibration handles -->
+      <div id="cornersLayer" class="corners-layer hidden">
+        <svg id="cornersPolygonSvg" class="corners-polygon-svg" xmlns="http://www.w3.org/2000/svg">
+          <polygon id="cornersPolygon" fill="rgba(34,211,238,0.06)" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 5"/>
+        </svg>
+        <button class="corner-handle" data-corner="0" type="button" aria-label="Canto superior esquerdo">
+          <span class="corner-handle-label">1</span>
+        </button>
+        <button class="corner-handle" data-corner="1" type="button" aria-label="Canto superior direito">
+          <span class="corner-handle-label">2</span>
+        </button>
+        <button class="corner-handle" data-corner="2" type="button" aria-label="Canto inferior direito">
+          <span class="corner-handle-label">3</span>
+        </button>
+        <button class="corner-handle" data-corner="3" type="button" aria-label="Canto inferior esquerdo">
+          <span class="corner-handle-label">4</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Toolbar -->
+  <header class="viewer-topbar">
+    <div class="topbar-group">
+      <div id="viewerStatus" class="status-pill" data-state="waiting">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="viewerStatusText">Desconectado</span>
+      </div>
+    </div>
+
+    <div class="topbar-group">
+      <button id="modePanBtn" class="tool-btn is-active" type="button" title="Mover e dar zoom">Zoom</button>
+      <button id="modeCalibBtn" class="tool-btn" type="button" title="Ajustar 4 cantos">Cantos</button>
+      <button id="modeMarkerBtn" class="tool-btn" type="button" title="Marcar pontos de referência">Pontos</button>
+      <button id="lockBtn" class="tool-btn" type="button" aria-pressed="false" title="Travar overlay e cantos">Travar</button>
+      <button id="fullscreenBtn" class="tool-btn" type="button" aria-label="Tela cheia">Tela cheia</button>
+    </div>
+  </header>
+
+  <div id="zoomBadge" class="zoom-badge hidden">1.0×</div>
+  <div id="modeHint" class="mode-hint hidden"></div>
+
+  <!-- Bottom Control Sheet -->
+  <aside class="viewer-dock" aria-label="Controles do visor">
+    <div id="dockPanel" class="dock-panel">
+      <div class="dock-tabs" role="tablist">
+        <button class="tab-btn is-active" role="tab" aria-selected="true" data-tab="image" type="button">Imagem</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="grid" type="button">Grade</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="calib" type="button">Alinhar</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="conn" type="button">Conexão</button>
+        <button id="collapseDockBtn" class="dock-collapse-btn" type="button" aria-label="Recolher controles" aria-expanded="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="dock-body">
+        <!-- TAB: IMAGEM -->
+        <section class="tab-pane is-active" data-pane="image">
+          <div class="control-row">
+            <label class="btn btn-primary" for="imageInput" style="flex: 1;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span id="uploadBtnLabel">Escolher imagem</span>
+            </label>
+            <input id="imageInput" class="sr-only" type="file" accept="image/*">
+            <button id="clearImageBtn" class="btn btn-sm btn-danger hidden" type="button">Remover</button>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="opacitySlider">
+              <span>Opacidade do desenho</span>
+              <strong id="opacityVal">45%</strong>
+            </label>
+            <input id="opacitySlider" type="range" min="0" max="100" value="45">
+          </div>
+
+          <div class="control-group">
+            <span class="control-label"><span>Fundo / Modo do traço</span></span>
+            <div class="segmented" role="group" aria-label="Modo de remoção de fundo">
+              <button class="chip is-active" data-bgmode="none" type="button">Original</button>
+              <button class="chip" data-bgmode="white" type="button">Tirar branco</button>
+              <button class="chip" data-bgmode="black" type="button">Tirar preto</button>
+              <button class="chip" data-bgmode="edges" type="button">Contorno</button>
+            </div>
+          </div>
+
+          <div id="thresholdGroup" class="control-group hidden">
+            <label class="control-label" for="thresholdSlider">
+              <span id="thresholdLabel">Sensibilidade do fundo</span>
+              <strong id="thresholdVal">210</strong>
+            </label>
+            <input id="thresholdSlider" type="range" min="10" max="250" value="210">
+          </div>
+
+          <div id="lineColorGroup" class="control-group hidden">
+            <span class="control-label"><span>Cor do traço</span></span>
+            <div class="swatches" role="group" aria-label="Cor do traço">
+              <button class="swatch is-active" data-color="original" type="button" aria-label="Cor original"></button>
+              <button class="swatch" data-color="#22d3ee" style="--swatch:#22d3ee" type="button" aria-label="Ciano"></button>
+              <button class="swatch" data-color="#4ade80" style="--swatch:#4ade80" type="button" aria-label="Verde neon"></button>
+              <button class="swatch" data-color="#f43f5e" style="--swatch:#f43f5e" type="button" aria-label="Rosa neon"></button>
+              <button class="swatch" data-color="#facc15" style="--swatch:#facc15" type="button" aria-label="Amarelo"></button>
+              <button class="swatch" data-color="#ffffff" style="--swatch:#ffffff" type="button" aria-label="Branco"></button>
+              <button class="swatch" data-color="#000000" style="--swatch:#000000" type="button" aria-label="Preto"></button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <button id="flipImgHBtn" class="btn btn-sm" type="button">Espelhar H</button>
+            <button id="flipImgVBtn" class="btn btn-sm" type="button">Espelhar V</button>
+            <button id="rotateImgBtn" class="btn btn-sm" type="button">Girar 90°</button>
+            <button id="fitModeBtn" class="btn btn-sm" type="button">Ajuste: Proporção</button>
+          </div>
+        </section>
+
+        <!-- TAB: GRADE -->
+        <section class="tab-pane" data-pane="grid">
+          <div class="control-row">
+            <label class="toggle-label" for="gridEnabled">
+              <input id="gridEnabled" type="checkbox" checked>
+              <span>Mostrar grade</span>
+            </label>
+            <label class="toggle-label" for="gridCoords">
+              <input id="gridCoords" type="checkbox" checked>
+              <span>Coordenadas (A1)</span>
+            </label>
+          </div>
+
+          <div class="control-row">
+            <label class="toggle-label" for="gridCrosshair">
+              <input id="gridCrosshair" type="checkbox" checked>
+              <span>Cruz central</span>
+            </label>
+            <label class="toggle-label" for="gridDiagonals">
+              <input id="gridDiagonals" type="checkbox">
+              <span>Diagonais (X)</span>
+            </label>
+          </div>
+
+          <div class="two-col">
+            <div class="control-group">
+              <label class="control-label" for="gridColsSlider">
+                <span>Colunas</span>
+                <strong id="gridColsVal">6</strong>
+              </label>
+              <input id="gridColsSlider" type="range" min="1" max="16" value="6">
+            </div>
+            <div class="control-group">
+              <label class="control-label" for="gridRowsSlider">
+                <span>Linhas</span>
+                <strong id="gridRowsVal">6</strong>
+              </label>
+              <input id="gridRowsSlider" type="range" min="1" max="16" value="6">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="gridOpacitySlider">
+              <span>Opacidade da grade</span>
+              <strong id="gridOpacityVal">75%</strong>
+            </label>
+            <input id="gridOpacitySlider" type="range" min="10" max="100" value="75">
+          </div>
+
+          <div class="control-group">
+            <span class="control-label"><span>Cor da grade</span></span>
+            <div class="swatches" id="gridColorSwatches" role="group" aria-label="Cor da grade">
+              <button class="swatch is-active" data-gridcolor="#22d3ee" style="--swatch:#22d3ee" type="button" aria-label="Ciano"></button>
+              <button class="swatch" data-gridcolor="#4ade80" style="--swatch:#4ade80" type="button" aria-label="Verde"></button>
+              <button class="swatch" data-gridcolor="#facc15" style="--swatch:#facc15" type="button" aria-label="Amarelo"></button>
+              <button class="swatch" data-gridcolor="#fb7185" style="--swatch:#fb7185" type="button" aria-label="Rosa"></button>
+              <button class="swatch" data-gridcolor="#ffffff" style="--swatch:#ffffff" type="button" aria-label="Branco"></button>
+              <button class="swatch" data-gridcolor="#000000" style="--swatch:#000000" type="button" aria-label="Preto"></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: ALINHAR & PONTOS -->
+        <section class="tab-pane" data-pane="calib">
+          <div class="control-row">
+            <button id="resetCornersBtn" class="btn btn-sm" type="button">Resetar 4 cantos</button>
+            <button id="matchAspectBtn" class="btn btn-sm" type="button">Proporção da foto</button>
+            <label class="toggle-label" for="mirrorVideo">
+              <input id="mirrorVideo" type="checkbox">
+              <span>Espelhar vídeo</span>
+            </label>
+          </div>
+          <p class="mini-note">
+            Toque em <strong>Cantos</strong> lá em cima e arraste os marcadores 1–4 até os 4 pedacinhos de fita na parede (use a S Pen para precisão máxima).
+          </p>
+
+          <hr class="divider">
+
+          <div class="control-row">
+            <span class="control-label"><span>Pontos de referência</span> <strong id="markerCount">0</strong></span>
+            <div style="display:flex; gap:0.35rem;">
+              <button id="undoMarkerBtn" class="btn btn-sm" type="button">Desfazer</button>
+              <button id="clearMarkersBtn" class="btn btn-sm btn-danger" type="button">Limpar</button>
+            </div>
+          </div>
+          <p class="mini-note">
+            Toque em <strong>Pontos</strong> lá em cima e clique nos vértices do desenho para fixar bolinhas numeradas.
+          </p>
+
+          <hr class="divider">
+
+          <div class="control-row">
+            <button id="captureGhostBtn" class="btn btn-sm" type="button">Salvar referência do tripé</button>
+            <button id="clearGhostBtn" class="btn btn-sm hidden" type="button">Apagar ref.</button>
+          </div>
+          <div id="ghostOpacityGroup" class="control-group hidden">
+            <label class="control-label" for="ghostOpacitySlider">
+              <span>Comparação (diferença)</span>
+              <strong id="ghostOpacityVal">0%</strong>
+            </label>
+            <input id="ghostOpacitySlider" type="range" min="0" max="100" value="0">
+            <p class="mini-note">Se o tripé não mexeu, a parede fica quase toda preta com a comparação ligada.</p>
+          </div>
+        </section>
+
+        <!-- TAB: CONEXÃO -->
+        <section class="tab-pane" data-pane="conn">
+          <div class="control-row">
+            <span class="control-label"><span>Código atual:</span> <strong id="activeCodeLabel" class="mono">----</strong></span>
+            <div style="display:flex; gap:0.35rem;">
+              <button id="reconnectBtn" class="btn btn-sm" type="button">Reconectar</button>
+              <button id="changeCodeBtn" class="btn btn-sm" type="button">Trocar</button>
+            </div>
+          </div>
+          <div class="control-row">
+            <button id="resetZoomBtn" class="btn btn-sm" type="button">Resetar zoom</button>
+            <button id="demoModeBtn" class="btn btn-sm" type="button">Modo demonstração</button>
+            <a class="btn btn-sm" href="index.html">← Início</a>
+          </div>
+          <p class="mini-note">
+            O vídeo vai direto do iPhone para este aparelho via WebRTC na sua rede local. Nenhuma imagem é enviada para servidores.
+          </p>
+        </section>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Initial Connection Modal -->
+  <div id="connectOverlay" class="connect-overlay">
+    <form id="connectForm" class="connect-card">
+      <div>
+        <span class="brand-kicker">Draw On Wall · Visor</span>
+        <h1 style="font-size:1.55rem; margin-top:0.2rem;">Conectar na câmera</h1>
+        <p class="mini-note" style="margin-top:0.35rem;">
+          Abra <strong>Usar como Câmera</strong> no celular do tripé e digite o código de 4 caracteres exibido lá (ou escaneie o QR Code).
+        </p>
+      </div>
+
+      <input
+        id="codeInput"
+        class="text-input connect-code-input"
+        type="text"
+        maxlength="4"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        placeholder="AB3K"
+        aria-label="Código de 4 caracteres da câmera"
+      >
+
+      <p id="connectError" class="connect-error"></p>
+
+      <button id="connectBtn" class="btn btn-primary" type="submit">Conectar ao vivo</button>
+      <button id="startDemoBtn" class="btn" type="button">Testar sem câmera (modo demo)</button>
+      <a class="btn btn-sm" href="index.html" style="align-self:center; border-color:transparent; background:transparent; color:var(--text-muted);">← Voltar ao início</a>
+    </form>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/vendor/peerjs.min.js"></script>
+  <script src="js/peer-config.js"></script>
+  <script src="js/homography.js"></script>
+  <script src="js/image-proc.js"></script>
+  <script src="js/viewer.js"></script>
+</body>
+</html>

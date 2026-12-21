@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Câmera — Draw On Wall</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="camera-page">
+  <video id="cameraPreview" class="camera-preview" autoplay playsinline muted></video>
+
+  <header class="camera-topbar">
+    <a class="btn btn-sm" href="index.html" aria-label="Voltar ao início">← Início</a>
+    <div id="cameraStatus" class="status-pill" data-state="waiting">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="cameraStatusText">Iniciando câmera…</span>
+    </div>
+    <button id="dimScreenBtn" class="btn btn-sm" type="button" aria-label="Escurecer tela para economizar bateria">Escurecer</button>
+  </header>
+
+  <section class="camera-bottom-card" aria-label="Conexão com o visor">
+    <div class="pair-layout">
+      <div id="qrBox" class="qr-box" aria-label="QR Code para abrir o visor"></div>
+      <div class="pair-info">
+        <span class="pair-label">Código da câmera</span>
+        <div id="roomCodeDisplay" class="pair-code">----</div>
+        <p class="pair-hint">Escaneie o QR Code no outro celular ou digite este código no modo Visor.</p>
+      </div>
+    </div>
+
+    <div class="camera-settings-row">
+      <select id="cameraSelect" class="select-input" aria-label="Escolher lente da câmera">
+        <option value="">Câmera traseira (padrão)</option>
+      </select>
+      <select id="resolutionSelect" class="select-input" aria-label="Escolher resolução">
+        <option value="720">720p (menor latência)</option>
+        <option value="1080" selected>1080p (nítido)</option>
+        <option value="1440">1440p (alta)</option>
+      </select>
+    </div>
+
+    <p id="cameraError" class="connect-error hidden"></p>
+  </section>
+
+  <div id="dimOverlay" class="dim-overlay hidden" role="button" tabindex="0" aria-label="Toque para reacender a tela">
+    <div class="dim-dot" aria-hidden="true"></div>
+    <p>Transmitindo ao vivo · toque na tela para voltar</p>
+  </div>
+
+  <script src="js/vendor/peerjs.min.js"></script>
+  <script src="js/vendor/qrcode.js"></script>
+  <script src="js/peer-config.js"></script>
+  <script src="js/camera.js"></script>
+</body>
+</html>
